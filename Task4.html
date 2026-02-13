@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic-Tac-Toe</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Arial', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .game-container {
+      background: white;
+      padding: 2rem;
+      border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+      text-align: center;
+      max-width: 500px;
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 1rem;
+      font-size: 2.5rem;
+    }
+
+    .mode-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 1rem;
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 60px;
+      height: 30px;
+      background: #ddd;
+      border-radius: 15px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .toggle-switch.active {
+      background: #27ae60;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 24px;
+      height: 24px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.3s;
+    }
+
+    .toggle-switch.active .toggle-slider {
+      transform: translateX(30px);
+    }
+
+    .status {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #555;
+      margin-bottom: 2rem;
+      padding: 10px;
+      border-radius: 10px;
+      background: #f8f9fa;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-gap: 10px;
+      margin: 0 auto 2rem;
+      justify-content: center;
+    }
+
+    .cell {
+      width: 100px;
+      height: 100px;
+      background: #f8f9fa;
+      border: 3px solid #dee2e6;
+      border-radius: 10px;
+      font-size: 2.5rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s ease;
+      user-select: none;
+    }
+
+    .cell:hover:not(.occupied) {
+      background: #e9ecef;
+      transform: scale(1.05);
+    }
+
+    .cell.occupied {
+      cursor: default;
+    }
+
+    .cell.x {
+      color: #e74c3c;
+    }
+
+    .cell.o {
+      color: #3498db;
+    }
+
+    .cell.winner {
+      background: #2ecc71 !important;
+      color: white;
+      animation: pulse 0.6s ease-in-out;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 12px 24px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 25px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: bold;
+    }
+
+    .reset-btn {
+      background: #f39c12;
+      color: white;
+    }
+
+    .reset-btn:hover {
+      background: #e67e22;
+      transform: translateY(-2px);
+    }
+
+    @media (max-width: 480px) {
+      .cell {
+        width: 80px;
+        height: 80px;
+        font-size: 2rem;
+      }
+      
+      h1 {
+        font-size: 2rem;
+      }
+      
+      .board {
+        grid-template-columns: repeat(3, 80px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>🕹️ Tic-Tac-Toe</h1>
+    
+    <div class="mode-toggle">
+      <span>AI Mode</span>
+      <div class="toggle-switch" id="modeToggle">
+        <div class="toggle-slider"></div>
+      </div>
+      <span>2 Players</span>
+    </div>
+
+    <div class="status" id="status">Player X's turn</div>
+    <div class="board" id="board"></div>
+    <div class="controls">
+      <button class="reset-btn" onclick="game.reset()">New Game</button>
+    </div>
+  </div>
+
+  <script>
+    class TicTacToe {
+      constructor() {
+        this.board = Array(9).fill(null);
+        this.currentPlayer = 'X';
+        this.gameActive = true;
+        this.isAI = false; // Default to 2-player mode
+        this.initBoard();
+        this.updateStatus();
+        this.attachModeToggle();
+      }
+
+      attachModeToggle() {
+        const toggle = document.getElementById('modeToggle');
+        toggle.addEventListener('click', () => {
+          if (this.gameActive) return; // Only switch when game is not active
+          this.isAI = !this.isAI;
+          toggle.classList.toggle('active');
+          this.reset();
+        });
+      }
+
+      initBoard() {
+        const boardEl = document.getElementById('board');
+        boardEl.innerHTML = '';
+        
+        this.board.forEach((_, index) => {
+          const cell = document.createElement('div');
+          cell.classList.add('cell');
+          cell.dataset.index = index;
+          cell.addEventListener('click', (e) => this.handleCellClick(index, e));
+          boardEl.appendChild(cell);
+        });
+      }
+
+      handleCellClick(index, event) {
+        if (!this.gameActive || this.board[index]) return;
+
+        // In AI mode, only allow X clicks (human player)
+        if (this.isAI && this.currentPlayer !== 'X') return;
+
+        this.makeMove(index, this.currentPlayer);
+        
+        // Trigger AI move if needed
+        if (this.gameActive && this.isAI && this.currentPlayer === 'X') {
+          setTimeout(() => this.makeAIMove(), 300);
+        }
+      }
+
+      makeMove(index, player) {
+        this.board[index] = player;
+        const cell = document.querySelector(`[data-index="${index}"]`);
+        cell.textContent = player;
+        cell.classList.add(player.toLowerCase(), 'occupied');
+
+        if (this.checkWinner()) {
+          this.endGame(`🎉 Player ${player} wins!`);
+          this.highlightWinner();
+        } else if (this.board.every(cell => cell)) {
+          this.endGame("It's a draw! 🤝");
+        } else {
+          this.currentPlayer = player === 'X' ? 'O' : 'X';
+          this.updateStatus();
+        }
+      }
+
+      makeAIMove() {
+        const bestMove = this.getBestMove();
+        if (bestMove !== -1) {
+          this.makeMove(bestMove, 'O');
+        }
+      }
+
+      getBestMove() {
+        // Win if possible
+        for (let i = 0; i < 9; i++) {
+          if (!this.board[i]) {
+            this.board[i] = 'O';
+            if (this.checkWinner()) {
+              this.board[i] = null;
+              return i;
+            }
+            this.board[i] = null;
+          }
+        }
+
+        // Block opponent's win
+        for (let i = 0; i < 9; i++) {
+          if (!this.board[i]) {
+            this.board[i] = 'X';
+            if (this.checkWinner()) {
+              this.board[i] = null;
+              return i;
+            }
+            this.board[i] = null;
+          }
+        }
+
+        // Center > corners > edges
+        if (!this.board[4]) return 4;
+        const corners = [0, 2, 6, 8];
+        for (let corner of corners) {
+          if (!this.board[corner]) return corner;
+        }
+        for (let i = 0; i < 9; i++) {
+          if (!this.board[i]) return i;
+        }
+        return -1;
+      }
+
+      checkWinner() {
+        const winConditions = [
+          [0, 1, 2], [3, 4, 5], [6, 7, 8],
+          [0, 3, 6], [1, 4, 7], [2, 5, 8],
+          [0, 4, 8], [2, 4, 6]
+        ];
+        return winConditions.some(([a, b, c]) => 
+          this.board[a] && this.board[a] === this.board[b] && this.board[a] === this.board[c]
+        );
+      }
+
+      highlightWinner() {
+        const winConditions = [
+          [0, 1, 2], [3, 4, 5], [6, 7, 8],
+          [0, 3, 6], [1, 4, 7], [2, 5, 8],
+          [0, 4, 8], [2, 4, 6]
+        ];
+        winConditions.forEach(([a, b, c]) => {
+          if (this.board[a] && this.board[a] === this.board[b] && this.board[a] === this.board[c]) {
+            [a, b, c].forEach(i => {
+              document.querySelector(`[data-index="${i}"]`).classList.add('winner');
+            });
+          }
+        });
+      }
+
+      updateStatus() {
+        const statusEl = document.getElementById('status');
+        if (this.gameActive) {
+          if (this.isAI) {
+            statusEl.textContent = this.currentPlayer === 'X' ? "Your turn (X)" : "AI thinking... (O)";
+          } else {
+            statusEl.textContent = `Player ${this.currentPlayer}'s turn`;
+          }
+        }
+      }
+
+      endGame(message) {
+        this.gameActive = false;
+        document.getElementById('status').textContent = message;
+      }
+
+      reset() {
+        this.board = Array(9).fill(null);
+        this.currentPlayer = 'X';
+        this.gameActive = true;
+        document.querySelectorAll('.cell').forEach(cell => {
+          cell.textContent = '';
+          cell.className = 'cell';
+        });
+        this.updateStatus();
+      }
+    }
+
+    // Initialize game
+    const game = new TicTacToe();
+  </script>
+</body>
+</html>
